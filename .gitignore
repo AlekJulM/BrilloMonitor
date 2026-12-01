@@ -1,0 +1,17 @@
+# Binarios compilados y paquetes (se suben en GitHub Releases o se compilan con CompilarBrilloHotkeys.cmd)
+*.exe
+*.zip
+*.o
+*.obj
+*.lib
+*.def
+*.res
+*.pdb
+*.exp
+
+# Registros locales y archivos temporales de usuario
+hotkeys.log
+*.log
+.BrilloMonitor-inicio.txt
+*.bak
+pruebas/

@@ -1,0 +1,17 @@
+* text=auto
+
+# Mantener saltos de linea Windows (CRLF) obligatorios para scripts CMD y VBScript
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.vbs text eol=crlf
+*.rc  text eol=crlf
+
+# Fuentes C, cabeceras y documentacion
+*.c   text eol=lf
+*.h   text eol=lf
+*.md  text eol=lf
+*.ini text eol=crlf
+*.ps1 text eol=crlf
+
+# Imagenes binarias
+*.png binary

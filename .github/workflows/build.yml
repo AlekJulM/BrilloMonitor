@@ -1,0 +1,65 @@
+name: Build & Package Portable Binaries
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download portable Zig 0.15.2
+        shell: pwsh
+        run: |
+          $url = 'https://ziglang.org/download/0.15.2/zig-x86_64-windows-0.15.2.zip'
+          $expectedHash = '3A0ED1E8799A2F8CE2A6E6290A9FF22E6906F8227865911FB7DDEDC3CC14CB0C'
+          $zip = Join-Path $env:RUNNER_TEMP 'zig.zip'
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          $actualHash = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
+          if ($actualHash -ne $expectedHash) {
+            throw "SHA-256 mismatch for Zig 0.15.2: $actualHash"
+          }
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
+          echo "ZIG_EXE=$env:RUNNER_TEMP\zig-x86_64-windows-0.15.2\zig.exe" >> $env:GITHUB_ENV
+
+      - name: Compile x64, x86, and arm64 native binaries
+        shell: cmd
+        run: call CompilarBrilloHotkeys.cmd
+
+      - name: Package BrilloMonitor_Portable.zip
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'BrilloMonitor'
+          New-Item -ItemType Directory -Force -Path "$stage\src" | Out-Null
+          $files = @(
+            'BrilloMonitorHotkeys.exe',
+            'BrilloMonitorHotkeys_x86.exe',
+            'BrilloMonitorHotkeys_arm64.exe',
+            'BrilloMonitorHotkeys.c',
+            'BrilloMonitorHotkeys.ps1',
+            'CompilarBrilloHotkeys.cmd',
+            'ActivarInicioConWindows.cmd',
+            'QuitarInicioConWindows.cmd',
+            'IniciarBrilloHotkeys.vbs',
+            'DetenerBrilloHotkeys.cmd',
+            'EstadoBrilloHotkeys.cmd',
+            'SeleccionarBrillo.cmd',
+            'config.ini',
+            'LEEME.txt'
+          )
+          foreach ($f in $files) { Copy-Item $f "$stage\$f" }
+          Copy-Item 'src\*' "$stage\src\"
+          Compress-Archive -Path $stage -DestinationPath 'BrilloMonitor_Portable.zip' -CompressionLevel Optimal
+          Get-FileHash BrilloMonitorHotkeys*.exe, BrilloMonitor_Portable.zip -Algorithm SHA256 | Format-Table -AutoSize
+
+      - name: Upload Portable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrilloMonitor_Portable
+          path: BrilloMonitor_Portable.zip

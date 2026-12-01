@@ -1,0 +1,105 @@
+BrilloMonitor para Windows 10 y 11
+================================
+
+Extraiga la carpeta completa. Para activar los atajos, abra IniciarBrilloHotkeys.vbs.
+Ctrl+Alt+Win+9 baja el brillo diez puntos porcentuales. Ctrl+Alt+Win+0 lo sube.
+El cursor elige la pantalla. El monitor externo debe admitir DDC/CI y tenerlo
+activado en su propio menú. Una pantalla integrada necesita un controlador
+que exponga su brillo a Windows.
+
+El ejecutable sin sufijo es x64 nativo. Las ediciones _arm64 y _x86 son
+ejecutables separados. Puede abrir directamente el correspondiente a su CPU.
+Los lanzadores eligen la arquitectura nativa incluso desde un proceso WOW64.
+
+Inicio automático y comandos
+----------------------------
+
+ActivarInicioConWindows.cmd activa los atajos y copia el lanzador VBS al Inicio
+del usuario. El VBS instalado resuelve una ruta relativa desde Inicio. Si la
+carpeta está en otra unidad o recurso compartido, la ubicación se conserva
+en %USERPROFILE%\.BrilloMonitor-inicio.txt y se retira al desactivar el inicio.
+Tras mover la carpeta, ejecute el activador de nuevo. DetenerBrilloHotkeys.cmd
+detiene la instancia actual. QuitarInicioConWindows.cmd retira el inicio
+automático y detiene la instancia. EstadoBrilloHotkeys.cmd muestra el estado.
+La opción /nopause permite usar el último script en una consola o prueba.
+
+BrilloMonitorHotkeys.exe -Status           Estado, PID, memoria y lectura física.
+BrilloMonitorHotkeys.exe -AdjustDelta +10  Espera la confirmación del controlador.
+BrilloMonitorHotkeys.exe -AdjustDelta -10  Acepta enteros con signo.
+BrilloMonitorHotkeys.exe -Stop             Drena el trabajo aceptado y sale.
+BrilloMonitorHotkeys.exe -Log              Inicia el residente con registro.
+
+Sin residente, -AdjustDelta realiza una operación puntual y termina.
+Los códigos de salida son 0 para éxito, 1 para fallo de arranque, 2 para
+argumentos inválidos, 3 para conflicto de atajos, 4 para ajuste sin confirmar y
+5 para fallo al detener. En PowerShell, el subsistema gráfico puede devolver el
+prompt inmediatamente. Para recoger la salida use BrilloMonitorHotkeys.ps1
+-Status, o canalice el EXE a Out-Host. El propio demonio usa exclusivamente Win32.
+
+Configuración
+-------------
+
+Edite config.ini y reinicie el proceso. Si falta el archivo, se aplican los
+valores incluidos a continuación. Se admiten UTF-8 y UTF-16LE con BOM.
+
+[BrilloMonitor]
+Step=10
+HotkeyDown=Ctrl+Alt+Win+9
+HotkeyUp=Ctrl+Alt+Win+0
+ShowOSD=1
+TargetMode=Cursor
+EnableLog=0
+
+Step admite 1 a 100. Combine Ctrl, Alt, Win o Shift con una tecla A-Z, 0-9,
+F1-F24 o un código virtual hexadecimal como 0x6D. Cada línea define el
+atajo completo. Las repeticiones automáticas por mantener la tecla pulsada
+se suprimen. EnableLog=1 escribe hotkeys.log junto al exe. ShowOSD=0 oculta
+el indicador. El registro está desactivado de fábrica.
+
+Cursor usa la pantalla bajo el puntero. Si carece de control de brillo, elige
+un externo controlable y, en su defecto, la primera salida controlable.
+ExternalFirst aplica esa preferencia aunque el cursor esté en otro monitor.
+All ajusta cada destino controlable a partir de su propio nivel. Las pantallas
+clonadas comparten una misma posición de escritorio para el indicador.
+
+Funcionamiento
+--------------
+
+El residente registra los atajos sobre su hilo y duerme en una espera del
+kernel. Una ráfaga abre una instancia transitoria del mismo ejecutable.
+Su hilo de interfaz pinta el OSD y otro hilo controla el hardware. El residente
+captura la posición del cursor en cada pulsación. El motor conserva el orden,
+aplica los límites a cada paso y agrupa las escrituras pendientes.
+
+Al comenzar sin una lectura reciente, el OSD muestra el cambio con signo.
+La lectura física aporta el porcentaje absoluto. El indicador se destruye
+unos 900 ms después de la última entrada. Tras unos 1500 ms el motor drena
+sus escrituras, libera los handles físicos y termina. La siguiente ráfaga
+parte de la lectura actual del monitor. Durante la ráfaga se atienden cambios
+de topología, dispositivos, suspensión y reanudación. La duración física
+de la lectura y la escritura depende del monitor, del adaptador y del bus.
+
+En paneles internos se intenta el dispositivo LCD con DeviceIoControl cuando
+su asociación es inequívoca, WMI nativo para la instancia de panel identificada
+y DDC/CI cuando el controlador lo ofrece. El modo LCD respeta el perfil de
+alimentación activo. El modo WMI se carga a demanda en el proceso de hardware.
+
+Recompilar
+----------
+
+Se usa el toolchain portable Zig 0.15.2 de https://ziglang.org/download/ como
+compilador de C, compilador de recursos y enlazador LLVM. Para el archivo oficial
+zig-x86_64-windows-0.15.2.zip, el SHA-256 es
+3a0ed1e8799a2f8ce2a6e6290a9ff22e6906f8227865911fb7ddedc3cc14cb0c
+
+Extraiga Zig y ponga zig.exe en PATH, o defina ZIG_EXE con su ruta completa.
+El script también reconoce la copia portable en %USERPROFILE%\Tools\BrilloMonitorBuild.
+Ejecute CompilarBrilloHotkeys.cmd para las tres CPU, o añada x64, x86 o arm64.
+BRILLO_OUT permite compilar en otro directorio mientras el residente está
+activo. Para reemplazar el exe en uso, detenga primero el residente.
+
+BrilloMonitorHotkeys.c contiene el punto de entrada. src contiene el motor,
+los controles de panel, el OSD, el manifiesto y las funciones auxiliares.
+El enlazado usa /NODEFAULTLIB, ASLR, DEP y protección de pila con cookie
+inicializada por el cargador de Windows. Solo i686 incluye el pequeño
+auxiliar de división 64/64. El toolchain se usa únicamente para compilar.
